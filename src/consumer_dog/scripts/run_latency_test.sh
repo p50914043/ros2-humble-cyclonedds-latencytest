@@ -14,15 +14,16 @@ echo "=========================================="
 echo ""
 
 # Source ROS 2 environment
-source /opt/ros/humble/setup.sh
-source $WORKSPACE_DIR/install/setup.sh
+source /opt/ros/humble/setup.bash
+source $WORKSPACE_DIR/install/setup.bash
 
 # 设置 RMW 实现（可选）
 if [ -n "$RMW_IMPLEMENTATION" ]; then
     echo "使用 RMW: $RMW_IMPLEMENTATION"
 else
-    export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-    echo "使用默认 RMW: rmw_fastrtps_cpp"
+    export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp #rmw_fastrtps_cpp
+    export CYCLONEDDS_URI="${WORKSPACE_DIR}/cyclonedds_config.xml"
+    echo "使用默认 RMW: rmw_cyclonedds_cpp"
 fi
 echo ""
 
