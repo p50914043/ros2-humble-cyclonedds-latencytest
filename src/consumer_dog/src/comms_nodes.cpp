@@ -137,7 +137,8 @@ void LatencyPublisherNode::on_timer()
   
   // 设置消息大小
   msg->message_size = static_cast<uint32_t>(message_size_bytes_);
-  
+  RCLCPP_INFO(this->get_logger(), "Publishing: seq=%lu, t=%s, size=%lu", 
+    msg->sequence_number, now_to_string().c_str(), payload_.size());
   // 设置填充数据
   msg->payload = payload_;
   
@@ -173,7 +174,8 @@ void LatencySubscriberNode::on_message(const consumer_dog::msg::LatencyTest::Sha
     std::chrono::duration_cast<std::chrono::high_resolution_clock::duration>(timestamp));
   
   double latency_us = std::chrono::duration<double, std::micro>(latency).count();
-  
+  RCLCPP_INFO(this->get_logger(), "Received: seq=%lu, t=%s, latency=%.2f μs, size=%lu", 
+    msg->sequence_number, now_to_string().c_str(), latency_us, msg->message_size);
   // 存储延迟数据
   latencies_us_.push_back(latency_us);
   
@@ -199,7 +201,7 @@ void LatencySubscriberNode::on_stats_timer()
     avg_latency_us_ = sum / latencies_us_.size();
     
     RCLCPP_INFO(this->get_logger(), 
-      "Latency Stats [%lu messages, size=%u bytes]: avg=%.2f μs, min=%.2f μs, max=%.2f μs, rate=%.1f Hz",
+      "Latency Stats [%lu messages, size=%zu bytes]: avg=%.2f μs, min=%.2f μs, max=%.2f μs, rate=%.1f Hz",
       total_messages_, 
       total_messages_ > 0 ? latencies_us_.size() : 0,  // 这里可以改进为从消息中获取实际大小
       avg_latency_us_, min_latency_us_, max_latency_us_,

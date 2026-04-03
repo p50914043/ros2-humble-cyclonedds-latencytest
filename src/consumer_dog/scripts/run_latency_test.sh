@@ -27,7 +27,7 @@ fi
 echo ""
 
 # 消息大小配置（字节）
-MESSAGE_SIZES=(64   512   4096 32768 262144 2097152 16777216)
+MESSAGE_SIZES=(16777216)
 RATE_HZ=100.0
 TEST_DURATION_SEC=3
 
@@ -87,7 +87,7 @@ for SIZE in "${MESSAGE_SIZES[@]}"; do
     sleep 1
     
     # 清理临时日志
-    rm -f /tmp/subscriber_$$.log /tmp/publisher_$$.log
+    # rm -f /tmp/subscriber_$$.log /tmp/publisher_$$.log
     
     echo ""
 done
