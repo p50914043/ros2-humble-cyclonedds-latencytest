@@ -1,0 +1,213 @@
+#include "consumer_dog/comms_nodes.hpp"
+
+#include <algorithm>
+#include <thread>
+
+namespace consumer_dog
+{
+static std::string now_to_string()
+{
+  // Use pure C++ time to avoid ROS 2 API variations between distros.
+  auto now = std::chrono::system_clock::now();
+  auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+  return std::to_string(ms) + "ms";
+}
+
+PublisherNode::PublisherNode(const rclcpp::NodeOptions & options)
+: Node("publisher_node", options)
+{
+  topic_ = this->declare_parameter<std::string>("topic", "/consumer_dog/chatter");
+  rate_hz_ = this->declare_parameter<double>("rate_hz", 10.0);
+  // Use int64_t to avoid ParameterValue(unsigned long) overload ambiguity.
+  log_every_n_ = static_cast<uint64_t>(
+    this->declare_parameter<int64_t>("publisher_log_every_n", 10));
+
+  pub_ = this->create_publisher<std_msgs::msg::String>(topic_, rclcpp::QoS(10));
+
+  // Use a timer with double period; rclcpp expects chrono duration, so convert from seconds.
+  auto period = std::chrono::duration<double>(1.0 / std::max(0.000001, rate_hz_));
+  timer_ = this->create_wall_timer(
+    std::chrono::duration_cast<std::chrono::nanoseconds>(period),
+    std::bind(&PublisherNode::on_timer, this));
+
+  RCLCPP_INFO(this->get_logger(), "Publishing on topic '%s' at %.3f Hz", topic_.c_str(), rate_hz_);
+}
+
+void PublisherNode::on_timer()
+{
+  std_msgs::msg::String msg;
+  msg.data = "hello seq=" + std::to_string(seq_++) + " t=" + now_to_string();
+  pub_->publish(msg);
+
+  if (log_every_n_ == 0 || (seq_ % log_every_n_) == 0) {
+    RCLCPP_INFO(this->get_logger(), "Published: %s", msg.data.c_str());
+  }
+}
+
+SubscriberNode::SubscriberNode(const rclcpp::NodeOptions & options)
+: Node("subscriber_node", options)
+{
+  topic_ = this->declare_parameter<std::string>("topic", "/consumer_dog/chatter");
+  stats_interval_sec_ = this->declare_parameter<double>("stats_interval_sec", 1.0);
+  // Use int64_t to avoid ParameterValue(unsigned long) overload ambiguity.
+  log_every_n_ = static_cast<uint64_t>(
+    this->declare_parameter<int64_t>("subscriber_log_every_n", 10));
+  simulated_work_ms_ = std::chrono::milliseconds(
+    this->declare_parameter<int>("simulated_work_ms", 0));
+
+  sub_ = this->create_subscription<std_msgs::msg::String>(
+    topic_,
+    rclcpp::QoS(10),
+    std::bind(&SubscriberNode::on_message, this, std::placeholders::_1));
+
+  auto stats_period = std::chrono::duration<double>(std::max(0.01, stats_interval_sec_));
+  stats_timer_ = this->create_wall_timer(
+    std::chrono::duration_cast<std::chrono::nanoseconds>(stats_period),
+    std::bind(&SubscriberNode::on_stats_timer, this));
+
+  RCLCPP_INFO(this->get_logger(), "Subscribing on topic '%s'", topic_.c_str());
+}
+
+void SubscriberNode::on_message(const std_msgs::msg::String::SharedPtr msg)
+{
+  // Simulate a bit of work so MultiThreadedExecutor has something to overlap.
+  if (simulated_work_ms_.count() > 0) {
+    std::this_thread::sleep_for(simulated_work_ms_);
+  }
+
+  auto n = received_atomic_.fetch_add(1, std::memory_order_relaxed) + 1;
+  received_ = n;
+
+  if (log_every_n_ == 0 || (n % log_every_n_) == 0) {
+    RCLCPP_INFO(this->get_logger(), "Received (#%lu): %s", n, msg->data.c_str());
+  }
+}
+
+void SubscriberNode::on_stats_timer()
+{
+  auto n = received_atomic_.load(std::memory_order_relaxed);
+  RCLCPP_INFO(this->get_logger(), "Stats: received=%lu on '%s'", n, topic_.c_str());
+}
+
+std::shared_ptr<PublisherNode> create_publisher_node(const rclcpp::NodeOptions & options)
+{
+  return std::make_shared<PublisherNode>(options);
+}
+
+std::shared_ptr<SubscriberNode> create_subscriber_node(const rclcpp::NodeOptions & options)
+{
+  return std::make_shared<SubscriberNode>(options);
+}
+
+// LatencyPublisherNode implementation
+LatencyPublisherNode::LatencyPublisherNode(const rclcpp::NodeOptions & options)
+: Node("latency_publisher_node", options)
+{
+  topic_ = this->declare_parameter<std::string>("topic", "/consumer_dog/latency_test");
+  rate_hz_ = this->declare_parameter<double>("rate_hz", 100.0);
+  message_size_bytes_ = static_cast<size_t>(this->declare_parameter<int64_t>("message_size_bytes", 64));
+  
+  // 初始化 payload 数据
+  payload_.resize(message_size_bytes_, 'A');
+  
+  pub_ = this->create_publisher<std_msgs::msg::Float64>(topic_, rclcpp::QoS(100));
+  
+  auto period = std::chrono::duration<double>(1.0 / std::max(0.000001, rate_hz_));
+  timer_ = this->create_wall_timer(
+    std::chrono::duration_cast<std::chrono::nanoseconds>(period),
+    std::bind(&LatencyPublisherNode::on_timer, this));
+  
+  RCLCPP_INFO(this->get_logger(), 
+    "Latency Publisher: publishing on topic '%s' at %.1f Hz, message size: %lu bytes", 
+    topic_.c_str(), rate_hz_, message_size_bytes_);
+}
+
+void LatencyPublisherNode::on_timer()
+{
+  std_msgs::msg::Float64 msg;
+  // 使用时间戳作为消息内容（秒为单位）
+  msg.data = std::chrono::duration<double>(
+    std::chrono::high_resolution_clock::now().time_since_epoch()).count();
+  
+  pub_->publish(msg);
+  seq_++;
+}
+
+// LatencySubscriberNode implementation
+LatencySubscriberNode::LatencySubscriberNode(const rclcpp::NodeOptions & options)
+: Node("latency_subscriber_node", options)
+{
+  topic_ = this->declare_parameter<std::string>("topic", "/consumer_dog/latency_test");
+  stats_interval_sec_ = this->declare_parameter<double>("stats_interval_sec", 1.0);
+  
+  sub_ = this->create_subscription<std_msgs::msg::Float64>(
+    topic_,
+    rclcpp::QoS(100),
+    std::bind(&LatencySubscriberNode::on_message, this, std::placeholders::_1));
+  
+  auto stats_period = std::chrono::duration<double>(std::max(0.01, stats_interval_sec_));
+  stats_timer_ = this->create_wall_timer(
+    std::chrono::duration_cast<std::chrono::nanoseconds>(stats_period),
+    std::bind(&LatencySubscriberNode::on_stats_timer, this));
+  
+  RCLCPP_INFO(this->get_logger(), "Latency Subscriber: subscribing on topic '%s'", topic_.c_str());
+}
+
+void LatencySubscriberNode::on_message(const std_msgs::msg::Float64::SharedPtr msg)
+{
+  // 计算延迟（微秒单位）
+  auto now = std::chrono::high_resolution_clock::now();
+  auto timestamp = std::chrono::duration<double>(msg->data);
+  auto latency = now - std::chrono::time_point<std::chrono::high_resolution_clock>(
+    std::chrono::duration_cast<std::chrono::high_resolution_clock::duration>(timestamp));
+  
+  double latency_us = std::chrono::duration<double, std::micro>(latency).count();
+  
+  // 存储延迟数据
+  latencies_us_.push_back(latency_us);
+  
+  // 更新统计
+  received_count_.fetch_add(1, std::memory_order_relaxed);
+  total_messages_++;
+  
+  if (total_messages_ <= 1 || latency_us < min_latency_us_) {
+    min_latency_us_ = latency_us;
+  }
+  if (total_messages_ <= 1 || latency_us > max_latency_us_) {
+    max_latency_us_ = latency_us;
+  }
+}
+
+void LatencySubscriberNode::on_stats_timer()
+{
+  auto count = received_count_.load(std::memory_order_relaxed);
+  
+  if (!latencies_us_.empty()) {
+    // 计算平均延迟
+    double sum = std::accumulate(latencies_us_.begin(), latencies_us_.end(), 0.0);
+    avg_latency_us_ = sum / latencies_us_.size();
+    
+    RCLCPP_INFO(this->get_logger(), 
+      "Latency Stats [%lu messages]: avg=%.2f μs, min=%.2f μs, max=%.2f μs, rate=%.1f Hz",
+      total_messages_, avg_latency_us_, min_latency_us_, max_latency_us_,
+      count / stats_interval_sec_);
+    
+    // 清空延迟向量以进行下一轮统计
+    latencies_us_.clear();
+    received_count_.store(0, std::memory_order_relaxed);
+  } else {
+    RCLCPP_INFO(this->get_logger(), "Latency Stats: no messages received in last interval");
+  }
+}
+
+std::shared_ptr<LatencyPublisherNode> create_latency_publisher_node(const rclcpp::NodeOptions & options)
+{
+  return std::make_shared<LatencyPublisherNode>(options);
+}
+
+std::shared_ptr<LatencySubscriberNode> create_latency_subscriber_node(const rclcpp::NodeOptions & options)
+{
+  return std::make_shared<LatencySubscriberNode>(options);
+}
+
+}  // namespace consumer_dog

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CycloneDDS>
+  <Domain>
+    <!-- 空配置，使用默认设置 -->
+  </Domain>
+</CycloneDDS>
