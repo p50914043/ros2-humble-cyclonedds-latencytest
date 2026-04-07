@@ -8,4 +8,4 @@ uint64 sequence_number
 uint32 message_size
 
 # 填充数据（用于控制消息总大小）
-uint8[] payload
+uint8[16384] payload

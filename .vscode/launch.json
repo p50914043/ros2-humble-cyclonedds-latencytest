@@ -8,11 +8,40 @@
             "name": "(gdb) Launch",
             "type": "cppdbg",
             "request": "launch",
-            "program": "enter program name, for example ${workspaceFolder}/a.out",
+            "program": "${workspaceFolder}/install/consumer_dog/lib/consumer_dog/latency_subscriber_node",
             "args": [],
-            "stopAtEntry": false,
+            "stopAtEntry": true,
             "cwd": "${fileDirname}",
-            "environment": [],
+            "environment": [
+                {
+                    "name": "AMENT_PREFIX_PATH",
+                    "value": "/home/node/00-workspace/02-middleware/02-ros2/ros2-humble-cyclonedds-latencytest/src/consumer_dog/install/consumer_dog:/opt/ros/humble"
+                },
+                {
+                    "name": "PYTHONPATH",
+                    "value": "/home/node/00-workspace/02-middleware/02-ros2/ros2-humble-cyclonedds-latencytest/src/consumer_dog/install/consumer_dog/local/lib/python3.10/dist-packages:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages"
+                },
+                {
+                    "name": "LD_LIBRARY_PATH",
+                    "value": "/home/node/00-workspace/02-middleware/02-ros2/ros2-humble-cyclonedds-latencytest/src/consumer_dog/install/consumer_dog/lib:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/x86_64-linux-gnu:/opt/ros/humble/lib"
+                },
+                {
+                    "name": "COLCON_PREFIX_PATH",
+                    "value": "/home/node/00-workspace/02-middleware/02-ros2/ros2-humble-cyclonedds-latencytest/src/consumer_dog/install"
+                },
+                {
+                    "name": "RMW_IMPLEMENTATION",
+                    "value": "rmw_cyclonedds_cpp"
+                },
+                {
+                    "name": "CYCLONEDDS_URI",
+                    "value": "file:///home/node/00-workspace/02-middleware/02-ros2/ros2-humble-cyclonedds-latencytest/src/consumer_dog/etc/cyclonedds_config.xml"
+                },
+                {
+                    "name": "CMAKE_PREFIX_PATH",
+                    "value": "/home/node/00-workspace/02-middleware/02-ros2/ros2-humble-cyclonedds-latencytest/src/consumer_dog/install/consumer_dog"
+                }
+            ],
             "externalConsole": false,
             "MIMode": "gdb",
             "setupCommands": [
