@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<license>Apache License 2.0</license>
+
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles" >
+    <transport_descriptors>
+        <!-- 共享内存传输 -->
+        <transport_descriptor>
+            <transport_id>shm_transport</transport_id>
+            <type>SHM</type>
+            <!-- 共享内存段大小 (字节) -->
+            <segment_size>65536</segment_size>
+        </transport_descriptor>
+        
+        <!-- UDP 传输 (用于发现) -->
+        <transport_descriptor>
+            <transport_id>udp_transport</transport_id>
+            <type>UDPv4</type>
+        </transport_descriptor>
+    </transport_descriptors>
+    
+    <participant profile_name="shm_participant" is_default_profile="true">
+        <rtps>
+            <userTransports>
+                <transport_id>shm_transport</transport_id>
+                <!-- <transport_id>udp_transport</transport_id> -->
+            </userTransports>
+            
+            <!-- 禁用内置传输，使用自定义配置 -->
+            <useBuiltinTransports>false</useBuiltinTransports>
+        </rtps>
+    </participant>
+</profiles>

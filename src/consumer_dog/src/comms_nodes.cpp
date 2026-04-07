@@ -140,7 +140,7 @@ void LatencyPublisherNode::on_timer()
   RCLCPP_INFO(this->get_logger(), "Publishing: seq=%lu, t=%s, size=%lu", 
     msg->sequence_number, now_to_string().c_str(), payload_.size());
   // 设置填充数据
-  msg->payload = payload_;
+  // msg->payload = payload_;
   
   pub_->publish(std::move(msg));
 }
@@ -174,8 +174,8 @@ void LatencySubscriberNode::on_message(const consumer_dog::msg::LatencyTest::Sha
     std::chrono::duration_cast<std::chrono::high_resolution_clock::duration>(timestamp));
   
   double latency_us = std::chrono::duration<double, std::micro>(latency).count();
-  RCLCPP_INFO(this->get_logger(), "Received: seq=%lu, t=%s, latency=%.2f μs, size=%lu", 
-    msg->sequence_number, now_to_string().c_str(), latency_us, msg->message_size);
+  // RCLCPP_INFO(this->get_logger(), "Received: seq=%lu, t=%s, latency=%.2f μs, size=%lu", 
+  //   msg->sequence_number, now_to_string().c_str(), latency_us, msg->message_size);
   // 存储延迟数据
   latencies_us_.push_back(latency_us);
   
