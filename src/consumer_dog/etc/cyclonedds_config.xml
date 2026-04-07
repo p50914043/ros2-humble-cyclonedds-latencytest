@@ -5,7 +5,7 @@
     <Domain id="any">
         <SharedMemory>
             <!-- 核心开关：启用共享内存 -->
-            <Enable>false</Enable>
+            <Enable>true</Enable>
             <!-- 日志级别：verbose/debug/info/warn/error/fatal/off -->
             <LogLevel>warn</LogLevel>
         </SharedMemory>

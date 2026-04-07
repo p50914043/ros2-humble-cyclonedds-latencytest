@@ -140,7 +140,7 @@ void LatencyPublisherNode::on_timer()
   RCLCPP_INFO(this->get_logger(), "Publishing: seq=%lu, t=%s, size=%lu", 
     msg->sequence_number, now_to_string().c_str(), payload_.size());
   // 设置填充数据
-  // msg->payload = payload_;
+  msg->payload = payload_;
   
   pub_->publish(std::move(msg));
 }
